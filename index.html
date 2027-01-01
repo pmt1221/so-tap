@@ -133,13 +133,23 @@ const L = {
   ex: (d, id) => d.exercises.find(e => e.id === id),
   lib: d => d.exercises.filter(e => !e.archived),
   of: (w, id) => w.items.filter(i => i.exerciseID === id).flatMap(i => i.sets),
-  prev(d, id) {
-    for (const w of [...d.workouts].sort((a, b) => b.start - a.start)) { const s = L.of(w, id); if (s.length) return s; }
-    return L.ex(d, id)?.baseline || [];
+  /** Mục tiêu của bài trong một buổi; buổi không đặt riêng thì theo bài. */
+  tg: (e, r) => ({sets: e.sets, repMin: e.repMin, repMax: e.repMax, rest: e.rest, ...(r?.targets?.[e.id] || {})}),
+  /** Buổi gần nhất có cùng khoảng rep; same = true thì không lấy buổi khác khoảng rep. */
+  prev(d, id, t, same) {
+    const e = L.ex(d, id); let any = null;
+    for (const w of [...d.workouts].sort((a, b) => b.start - a.start)) {
+      const its = w.items.filter(i => i.exerciseID === id && i.sets.length); if (!its.length) continue;
+      const q = its[0].target || e, sets = its.flatMap(i => i.sets);
+      if (!t || !q || (q.repMin === t.repMin && q.repMax === t.repMax)) return sets;
+      any = any || sets;
+    }
+    if (same && (any || (t && e && (t.repMin !== e.repMin || t.repMax !== e.repMax)))) return [];
+    return any || e?.baseline || [];
   },
-  item: (d, e) => ({id: uid(), exerciseID: e.id, name: e.name, sets: Array.from({length: Math.max(1, e.sets, L.prev(d, e.id).length)}, () => mkSet())}),
+  item(d, e, r) { const t = L.tg(e, r); return {id: uid(), exerciseID: e.id, name: e.name, target: t, sets: Array.from({length: Math.max(1, t.sets, L.prev(d, e.id, t, true).length)}, () => mkSet())}; },
   workout: (d, r) => ({id: uid(), routineID: r?.id ?? null, name: r?.name ?? 'Buổi tập tự do', start: nowS(), end: null,
-    items: (r?.exerciseIDs || []).map(i => L.ex(d, i)).filter(e => e && !e.archived).map(e => L.item(d, e))}),
+    items: (r?.exerciseIDs || []).map(i => L.ex(d, i)).filter(e => e && !e.archived).map(e => L.item(d, e, r))}),
   fill(s, p) {
     if (whole(s)) return {...s};
     const o = {...s};
@@ -152,22 +162,22 @@ const L = {
     return o;
   },
   gaps: (d, w) => w.items.map(it => {
-    const p = L.prev(d, it.exerciseID), fill = []; let drop = 0;
+    const p = L.prev(d, it.exerciseID, it.target), fill = []; let drop = 0;
     it.sets.forEach((s, i) => { if (!whole(s)) { const f = L.fill(s, p[i]); f.reps > 0 ? fill.push(f) : drop++; } });
     return {id: it.id, name: it.name, fill, drop};
   }).filter(g => g.fill.length || g.drop),
   finish(d, w, no) {
     const items = w.items.map(it => {
-      const p = no.has(it.id) ? [] : L.prev(d, it.exerciseID);
+      const p = no.has(it.id) ? [] : L.prev(d, it.exerciseID, it.target);
       return {...it, sets: it.sets.map((s, i) => L.fill(s, p[i])).filter(s => s.reps > 0).map(s => ({...s, done: true}))};
     }).filter(it => it.sets.length);
     return items.length ? {...w, end: nowS(), items} : null;
   },
   points: (d, id) => [...d.workouts].sort((a, b) => a.start - b.start).map(w => ({id: w.id, t: w.start, sets: L.of(w, id).filter(s => s.reps > 0)})).filter(p => p.sets.length).map(p => ({...p, auto: p.sets.every(s => s.auto)})),
   best: (d, id) => [...d.workouts.flatMap(w => L.of(w, id)), ...(L.ex(d, id)?.baseline || [])].filter(s => s.reps > 0).reduce((b, s) => !b || epley(s) > epley(b) || (epley(s) === epley(b) && s.reps > b.reps) ? s : b, null),
-  suggest(d, e) {
-    const p = L.prev(d, e.id), top = Math.max(0, ...p.map(s => s.weight || 0));
-    return p.length >= e.sets && top > 0 && p.every(s => s.reps >= e.repMax && s.weight === top) ? top + e.step : null;
+  suggest(d, e, t) {
+    const p = L.prev(d, e.id, t, true), top = Math.max(0, ...p.map(s => s.weight || 0));
+    return p.length >= t.sets && top > 0 && p.every(s => s.reps >= t.repMax && s.weight === top) ? top + e.step : null;
   },
   weekly: (d, day) => d.routines.filter(r => r.weekdays.includes(day.getDay() + 1)),
   plan: (d, day) => { const o = d.overrides[key(day)]; return o ? o.map(i => d.routines.find(r => r.id === i)).filter(Boolean) : L.weekly(d, day); },
@@ -177,6 +187,25 @@ const L = {
     if (a.length === w.length && a.every(x => w.includes(x))) delete d.overrides[key(day)]; else d.overrides[key(day)] = a;
   },
   on: (d, day) => d.workouts.filter(w => key(D8(w.start)) === key(day)).sort((a, b) => a.start - b.start),
+  /** Gộp giáo án từ tệp: trùng tên thì dùng lại bài và buổi đang có, lịch sử không đổi. */
+  program(d, p) {
+    const low = x => x.trim().toLowerCase(), today = key(new Date());
+    d.routines.forEach(r => r.weekdays = []);
+    for (const k in d.overrides) if (k >= today) delete d.overrides[k];
+    for (const day of p.days) {
+      let r = d.routines.find(x => low(x.name) === low(day.name));
+      if (!r) d.routines.push(r = {id: uid(), name: day.name.trim(), exerciseIDs: [], weekdays: []});
+      r.weekdays = [day.weekday]; r.exerciseIDs = []; r.targets = {};
+      for (const i of day.items) {
+        const t = {sets: i.sets, repMin: i.repMin, repMax: i.repMax, rest: i.rest};
+        let e = d.exercises.find(x => low(x.name) === low(i.name));
+        if (e) e.archived = false; else d.exercises.push(e = mkEx(i.name.trim(), MUS[i.muscle] ? i.muscle : 'other', t));
+        r.exerciseIDs.push(e.id); r.targets[e.id] = t;
+      }
+    }
+    const pos = r => { const i = p.days.findIndex(x => low(x.name) === low(r.name)); return i < 0 ? 99 : i; };
+    d.routines.sort((a, b) => pos(a) - pos(b));
+  },
   weeks(d, n) {
     const t = new Date(), m = new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7);
     return Array.from({length: n}, (_, i) => {
@@ -259,11 +288,11 @@ function today_() {
   <button class="q" data-a="editR:">Tạo buổi tập</button><button class="q" data-a="start:">Bắt đầu buổi tự do</button>`;
 }
 function exCard(it, live) {
-  const e = L.ex(D, it.exerciseID), pv = live ? L.prev(D, it.exerciseID) : [], sg = live && e ? L.suggest(D, e) : null;
+  const e = L.ex(D, it.exerciseID), tg = it.target || (e && L.tg(e)), pv = live ? L.prev(D, it.exerciseID, tg) : [], sg = live && e ? L.suggest(D, e, tg) : null;
   return `<section class="card"><div class="row" style="align-items:flex-start"><div class="g"><h3 class="ex">${esc(it.name)}</h3>${e ? `<p class="gold s"><b>${esc(MUS[e.muscle] || 'Khác')}</b></p>` : ''}</div>
     <button class="ic gold" style="background:none" data-a="itMenu:${it.id}" aria-label="Tuỳ chọn ${esc(it.name)}">${I('menu')}</button></div>
-    ${live && e ? `<p class="dim s">${e.repMin}-${e.repMax} rep, nghỉ ${rt(e.rest)}</p>` : ''}
-    ${sg ? `<p class="gold s"><b>Buổi trước set nào cũng đạt từ ${e.repMax} rep. Hôm nay thử ${fmt(sg)} kg.</b></p>` : ''}
+    ${live && e ? `<p class="dim s">${tg.repMin}-${tg.repMax} rep, nghỉ ${rt(tg.rest)}</p>` : ''}
+    ${sg ? `<p class="gold s"><b>Buổi trước set nào cũng đạt từ ${tg.repMax} rep. Hôm nay thử ${fmt(sg)} kg.</b></p>` : ''}
     <div class="set h ${live ? '' : 'past'}"><span>Set</span>${live ? '<span>Buổi trước</span>' : ''}<span>Kg</span><span>Rep</span><span></span></div>
     ${it.sets.map((s, i) => { const p = pv[i], k = it.id + ':' + s.id; return `<div class="set ${live ? '' : 'past'}">
       ${live ? `<button class="n ${s.done ? 'on' : ''}" data-a="done:${k}" aria-label="Xong set ${i + 1}" aria-pressed="${s.done}">${s.done ? '✓' : i + 1}</button><span class="pv num">${p ? `${fmt(p.weight || 0)} kg × ${p.reps || 0}` : '<span class="dim">–</span>'}</span>` : `<b style="text-align:center">${i + 1}</b>`}
@@ -317,7 +346,7 @@ function draw() {
 }
 function lib_() {
   return `<div class="row"><h1 class="g">Bài tập</h1>${ico('plus', 'addEx', 'Thêm bài', 'gold')}</div>${Object.keys(MUS).map(m => { const a = L.lib(D).filter(e => e.muscle === m); return a.length ? `<section class="card" style="gap:0"><b class="gold">${MUS[m]}</b>${a.map(e => `<button class="li" data-a="editE:${e.id}"><span class="g"><b>${esc(e.name)}</b><br><span class="dim s">${e.sets} set, ${e.repMin}-${e.repMax} rep, nghỉ ${rt(e.rest)}</span></span><span class="m">${I('right')}</span></button>`).join('')}</section>` : ''; }).join('')}
-  <section class="card"><h2>Dữ liệu</h2><p class="dim s">Dữ liệu chỉ nằm trên máy này. Xoá biểu tượng app là mất, nên hãy lưu một bản vào Tệp mỗi tuần.</p><button class="q" data-a="backup">Tạo bản sao lưu</button><button class="q" data-a="restore">Khôi phục từ tệp</button></section>`;
+  <section class="card"><h2>Dữ liệu</h2><p class="dim s">Dữ liệu chỉ nằm trên máy này. Xoá biểu tượng app là mất, nên hãy lưu một bản vào Tệp mỗi tuần.</p><button class="q" data-a="backup">Tạo bản sao lưu</button><button class="q" data-a="restore">Nhập giáo án hoặc khôi phục từ tệp</button></section>`;
 }
 function log_() {
   const w = cur(), d = D8(w.start);
@@ -385,13 +414,21 @@ const fld = (id, label, v, x = '') => `<label>${label}<input class="f ${x}" id="
 function routineSheet() {
   const r = draft, old = D.routines.some(x => x.id === r.id);
   sheet(head(old ? 'Sửa buổi tập' : 'Buổi tập mới') + fld('name', 'Tên buổi', r.name, 'txt') + `<div><p class="dim s" style="margin-bottom:6px">Tập vào các ngày, lặp lại hằng tuần</p><div class="days">${DAYS.map(d => `<button data-a="rd:${d}" aria-pressed="${r.weekdays.includes(d)}" aria-label="${dl(d)}">${ds(d)}</button>`).join('')}</div></div>
-  <section class="card" style="gap:0"><b>Bài tập</b>${r.exerciseIDs.map((i, n) => `<div class="li"><span class="g">${esc(L.ex(D, i)?.name ?? 'Bài đã xoá')}</span>${n ? ico('up', 'rup:' + n, 'Chuyển lên') : ''}${ico('x', 'rdel:' + n, 'Bỏ bài này')}</div>`).join('')}<button class="q" style="margin-top:8px" data-a="radd">Thêm bài</button></section>
+  <section class="card" style="gap:0"><b>Bài tập</b><p class="dim s">Chạm vào tên bài để đặt số set, rep, giờ nghỉ riêng cho buổi này.</p>${r.exerciseIDs.map((i, n) => `<div class="li"><button class="g" style="text-align:left;min-height:44px" data-a="tgR:${n}"><b>${esc(L.ex(D, i)?.name ?? 'Bài đã xoá')}</b><br><span class="dim s">${L.ex(D, i) ? tgTx(L.tg(L.ex(D, i), r)) : ''}</span></button>${n ? ico('up', 'rup:' + n, 'Chuyển lên') : ''}${ico('x', 'rdel:' + n, 'Bỏ bài này')}</div>`).join('')}<button class="q" style="margin-top:8px" data-a="radd">Thêm bài</button></section>
   <button class="btn" data-a="rsave">Lưu</button>${old ? '<button class="red" data-a="rkill">Xoá buổi tập này</button>' : ''}`);
 }
+const tgTx = t => `${t.sets} set, ${t.repMin}-${t.repMax} rep, nghỉ ${rt(t.rest)}`;
+let onTg = null;
+function tgSheet(name, t, cb) {
+  draft = {...t}; onTg = cb;
+  sheet(head(name) + `<p class="dim s">Chỉ áp dụng cho buổi tập này.</p><div class="two">${fld('sets', 'Số set', t.sets)}${fld('rest', 'Nghỉ (giây)', t.rest)}${fld('repMin', 'Rep từ', t.repMin)}${fld('repMax', 'Rep đến', t.repMax)}</div><button class="btn" data-a="tgOK">Lưu</button>`);
+}
+const fixTg = (e, o) => { const a = clampI(e.repMin, 1, 100, o.repMin); return {sets: clampI(e.sets, 1, 12, o.sets), rest: clampI(e.rest, 0, 900, o.rest), repMin: a, repMax: Math.max(a, clampI(e.repMax, 1, 100, o.repMax))}; };
 function exSheet() {
   const e = draft, old = D.exercises.some(x => x.id === e.id);
   sheet(head(old ? 'Sửa bài' : 'Bài mới') + fld('name', 'Tên bài', e.name, 'txt') + `<label>Nhóm cơ<select class="f" id="muscle" data-d="muscle">${Object.entries(MUS).map(([k, t]) => `<option value="${k}" ${k === e.muscle ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
   <div class="two">${fld('sets', 'Số set', e.sets)}${fld('rest', 'Nghỉ (giây)', e.rest)}${fld('repMin', 'Rep từ', e.repMin)}${fld('repMax', 'Rep đến', e.repMax)}</div>${fld('step', 'Mỗi lần tăng (kg), dùng để gợi ý khi set nào cũng đạt rep cao nhất', fmt(e.step))}
+  ${D.routines.some(r => r.targets?.[e.id]) ? '<p class="dim s">Bài này có mục tiêu riêng trong một số buổi. Sửa ở mục Tập, nút bút chì của buổi đó.</p>' : ''}
   <section class="card"><b>Mức ban đầu</b><p class="dim s">Nhập kết quả từ app cũ. App dùng số này làm buổi trước cho tới khi bạn ghi buổi đầu tiên.</p>${e.baseline.map((s, i) => `<div class="row"><input class="f" id="bw${i}" data-b="weight:${i}" inputmode="decimal" placeholder="kg" aria-label="Kg set ${i + 1}" value="${nil(s.weight) ? '' : fmt(s.weight)}"><input class="f" id="br${i}" data-b="reps:${i}" inputmode="numeric" placeholder="rep" aria-label="Rep set ${i + 1}" value="${s.reps ?? ''}">${ico('x', 'bdel:' + i, 'Xoá set')}</div>`).join('')}<button class="q" data-a="badd">Thêm set</button></section>
   <button class="btn" data-a="esave">Lưu</button>${old ? '<button class="red" data-a="ekill">Xoá bài này</button>' : ''}`);
 }
@@ -402,6 +439,14 @@ function plist() {
   const q = plain($('q').value.trim()), ok = (n, m) => plain(n + ' ' + MUS[m]).includes(q), names = new Set(L.lib(D).map(e => e.name.toLowerCase()));
   const li = (a, n, m, off) => `<button class="li" ${off ? 'disabled' : `data-a="${a}"`}><span class="g ${off ? 'dim' : ''}"><b>${esc(n)}</b></span><span class="dim s">${off ? 'Đã có' : MUS[m]}</span></button>`;
   $('pl').innerHTML = L.lib(D).filter(e => ok(e.name, e.muscle)).map(e => li('pick:' + e.id, e.name, e.muscle, taken.includes(e.id))).join('') + PRE.map((p, i) => [p, i]).filter(([p]) => ok(...p) && !names.has(p[0].toLowerCase())).map(([p, i]) => li('pre:' + i, p[0], p[1])).join('');
+}
+let prog = null;
+const intIn = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+function progSheet(p) {
+  const ok = Array.isArray(p.days) && p.days.length && p.days.every(d => typeof d.name === 'string' && d.name.trim() && intIn(d.weekday, 1, 7) && Array.isArray(d.items) && d.items.every(i => typeof i.name === 'string' && i.name.trim() && intIn(i.sets, 1, 12) && intIn(i.repMin, 1, 100) && intIn(i.repMax, i.repMin, 100) && intIn(i.rest, 0, 900)));
+  if (!ok) return toast('Tệp giáo án này bị lỗi.');
+  prog = p;
+  sheet(head('Tạo lịch tập mới') + `<p class="dim">Thay lịch hằng tuần hiện tại. Các buổi đã ghi và mức ban đầu vẫn giữ nguyên.</p><section class="card" style="gap:0">${p.days.map(d => `<div class="li"><b style="width:84px">${dl(d.weekday)}</b><span class="g"><b class="gold">${esc(d.name)}</b><br><span class="dim s">${d.items.length} bài</span></span></div>`).join('')}</section><button class="btn" data-a="progOK">Tạo lịch này</button><button class="q" data-a="close">Huỷ</button>`);
 }
 function finSheet() {
   const g = L.gaps(D, D.active);
@@ -422,10 +467,10 @@ const A = {
   done(i, s) {
     const [it, e] = find(i, s); if (!e) return;
     if (e.done) e.done = false; else {
-      const p = L.prev(D, it.exerciseID)[it.sets.indexOf(e)], r = e.reps ?? p?.reps;
+      const p = L.prev(D, it.exerciseID, it.target)[it.sets.indexOf(e)], r = e.reps ?? p?.reps;
       if (!(r > 0)) return toast('Nhập số rep trước đã.');
       e.reps = r; e.weight = e.weight ?? p?.weight ?? 0; e.auto = false; e.done = true;
-      const x = L.ex(D, it.exerciseID); if (x?.rest && T.auto) startRest(x.rest);
+      const x = it.target || L.ex(D, it.exerciseID); if (x?.rest && T.auto) startRest(x.rest);
     }
     save(); render();
   },
@@ -433,7 +478,7 @@ const A = {
   setMenu(i, s) { const [, e] = find(i, s); sheet(head('Set này') + (e.auto ? '<p class="dim">Số này lấy từ buổi trước.</p>' : '') + `<button class="q" data-a="clr:${i}:${s}">Xoá số đã nhập</button><button class="red" data-a="delS:${i}:${s}">Xoá set</button>`); },
   clr(i, s) { const e = find(i, s)[1]; Object.assign(e, {weight: null, reps: null, done: false, auto: false}); close(); save(); render(); },
   delS(i, s) { close(); undoable('Đã xoá set.', () => { const it = find(i)[0]; it.sets = it.sets.filter(x => x.id !== s); }); },
-  itMenu(i) { const it = find(i)[0]; sheet(head(it.name) + (U.work && L.ex(D, it.exerciseID) ? `<button class="q" data-a="editE:${it.exerciseID}">Sửa mục tiêu, giờ nghỉ</button>` : '') + `<button class="q" data-a="mv:${i}:-1">Chuyển lên</button><button class="q" data-a="mv:${i}:1">Chuyển xuống</button><button class="red" data-a="delI:${i}">Bỏ bài này khỏi buổi</button>`); },
+  itMenu(i) { const it = find(i)[0]; sheet(head(it.name) + (U.work && L.ex(D, it.exerciseID) ? `<button class="q" data-a="tgI:${i}">Sửa mục tiêu, giờ nghỉ</button><button class="q" data-a="editE:${it.exerciseID}">Đổi tên, sửa bài</button>` : '') + `<button class="q" data-a="mv:${i}:-1">Chuyển lên</button><button class="q" data-a="mv:${i}:1">Chuyển xuống</button><button class="red" data-a="delI:${i}">Bỏ bài này khỏi buổi</button>`); },
   mv(i, by) { const a = cur().items, n = a.findIndex(x => x.id === i), m = n + +by; if (a[m]) [a[n], a[m]] = [a[m], a[n]]; close(); save(); render(); },
   delI(i) { close(); undoable('Đã bỏ bài khỏi buổi.', () => { const w = cur(); w.items = w.items.filter(x => x.id !== i); }); },
   addIt() { pick(D.active.items.map(i => i.exerciseID), id => { D.active.items.push(L.item(D, L.ex(D, id))); save(); render(); }); },
@@ -479,6 +524,13 @@ const A = {
   rsave() { draft.name = draft.name.trim(); if (!draft.name) return toast('Đặt tên cho buổi tập đã.'); const i = D.routines.findIndex(r => r.id === draft.id); i < 0 ? D.routines.push(draft) : D.routines[i] = draft; save(); close(); render(); },
   rkill() { const id = draft.id; close(); undoable('Đã xoá. Các buổi đã ghi vẫn được giữ.', () => { D.routines = D.routines.filter(r => r.id !== id); }); },
   addEx() { pick([], () => render()); },
+  tgR(n) { const r = draft, e = L.ex(D, r.exerciseIDs[+n]); if (!e) return; const o = L.tg(e, r); tgSheet(e.name, o, t => { draft = r; (r.targets = r.targets || {})[e.id] = fixTg(t, o); routineSheet(); }); },
+  tgI(i) {
+    const it = find(i)[0], e = L.ex(D, it.exerciseID), o = it.target || L.tg(e);
+    tgSheet(e.name, o, t => { it.target = fixTg(t, o); const r = D.routines.find(x => x.id === D.active?.routineID); if (r?.exerciseIDs.includes(e.id)) (r.targets = r.targets || {})[e.id] = it.target; save(); close(); render(); });
+  },
+  tgOK() { const f = onTg; onTg = null; f?.(draft); },
+  progOK() { const p = prog; prog = null; close(); undoable('Đã tạo lịch tập mới.', () => { L.program(D, p); U.page = null; U.work = false; U.tab = 'plan'; }); },
   editE(id) { draft = JSON.parse(JSON.stringify(L.ex(D, id))); onSaved = null; exSheet(); },
   pnew() { const cb = pickCb; draft = mkEx($('q').value.trim(), 'other'); onSaved = id => { pickCb = cb; usePick(id); }; exSheet(); },
   pick: usePick,
@@ -486,10 +538,11 @@ const A = {
   badd() { draft.baseline.push(mkSet()); exSheet(); }, bdel(i) { draft.baseline.splice(+i, 1); exSheet(); },
   esave() {
     const e = draft, o = L.ex(D, e.id) || mkEx('', 'other'); e.name = e.name.trim(); if (!e.name) return toast('Đặt tên cho bài đã.');
-    e.sets = clampI(e.sets, 1, 12, o.sets); e.rest = clampI(e.rest, 0, 900, o.rest); e.repMin = clampI(e.repMin, 1, 100, o.repMin); e.repMax = Math.max(e.repMin, clampI(e.repMax, 1, 100, o.repMax)); e.step = Math.min(50, num(e.step) || o.step);
+    Object.assign(e, fixTg(e, o)); e.step = Math.min(50, num(e.step) || o.step);
     e.baseline = e.baseline.filter(s => s.reps > 0).map(s => ({...s, weight: s.weight ?? 0}));
     const i = D.exercises.findIndex(x => x.id === e.id); i < 0 ? D.exercises.push(e) : D.exercises[i] = e;
     for (const w of [...D.workouts, ...(D.active ? [D.active] : [])]) for (const t of w.items) if (t.exerciseID === e.id) t.name = e.name;
+    if (D.active) { const r = D.routines.find(x => x.id === D.active.routineID); for (const t of D.active.items) if (t.exerciseID === e.id && !r?.targets?.[e.id]) t.target = L.tg(e); }
     save(); const f = onSaved; onSaved = null; close(); f ? f(e.id) : render();
   },
   ekill() { const id = draft.id; close(); undoable('Đã xoá. Các buổi đã ghi vẫn được giữ.', () => { L.ex(D, id).archived = true; D.routines.forEach(r => r.exerciseIDs = r.exerciseIDs.filter(x => x !== id)); }); },
@@ -520,8 +573,8 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
 $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const d = JSON.parse(await f.text()); if (!valid(d)) throw 0; undoable(`Đã khôi phục ${d.workouts.length} buổi tập.`, () => { D = norm(d); U.page = null; U.work = false; }); }
-  catch { toast('Tệp này không phải bản sao lưu của Sổ Tập.'); }
+  try { const d = JSON.parse(await f.text()); if (d?.type === 'so-tap-giao-an') return progSheet(d); if (!valid(d)) throw 0; undoable(`Đã khôi phục ${d.workouts.length} buổi tập.`, () => { D = norm(d); U.page = null; U.work = false; }); }
+  catch { toast('Tệp này không phải giáo án hoặc bản sao lưu của Sổ Tập.'); }
 };
 // Vuốt bảng đồng hồ xuống để đóng.
 let y0 = null;
