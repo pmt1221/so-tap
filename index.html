@@ -90,6 +90,14 @@ label .f,select.f,.txt{color:#fff}.txt{text-align:left;padding:0 14px;font-size:
 .ctl{display:flex;align-items:center;justify-content:center;gap:30px}.ctl .p{width:86px;height:86px;border-radius:50%;background:var(--main);display:grid;place-items:center}.ctl .p svg{width:36px;height:36px;fill:#fff}
 .ctl .k{min-width:58px;height:58px;padding:0 8px;border-radius:18px;border:1px solid var(--line);font-size:19px;font-weight:800}.ctl .k:disabled{opacity:.35}
 .pre{display:flex;gap:8px;width:100%}.pre button{flex:1;height:50px;border-radius:15px;border:1px solid var(--line);font-size:16px;font-weight:800}.pre [aria-pressed=true]{background:var(--main);border-color:var(--main)}
+.ttl{display:flex;align-items:center;gap:10px}.ttl h1{flex:1;font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:1px}
+.hero{background:#1b1b1d;gap:14px}.hero h2{font-size:25px;font-weight:900;text-transform:uppercase;line-height:1.15;overflow-wrap:anywhere}
+.wk{display:flex;gap:6px}.wk span{width:30px;height:30px;border-radius:50%;background:#333336;color:#a8a8ad;font-size:13px;font-weight:800;display:grid;place-items:center}
+.wk .on{background:var(--main);color:#fff}.wk .td{box-shadow:0 0 0 2px #1b1b1d,0 0 0 4px var(--gold);color:#fff}
+.play{width:64px;height:64px;border-radius:50%;background:var(--main);display:grid;place-items:center;flex:none}.play svg{width:28px;height:28px;fill:#fff}.play:active{opacity:.7}
+.list{padding:4px 16px;gap:0}.list .li{min-height:72px;padding:12px 0}.list b{font-size:18px;font-weight:800;overflow-wrap:anywhere}.list .up b{text-transform:uppercase}
+.go{width:38px;height:38px;border-radius:50%;border:2px solid var(--main);color:var(--gold);display:grid;place-items:center;flex:none}.go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.stick{position:sticky;bottom:0;padding-top:10px;background:linear-gradient(#0000,#000 30%)}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:#f5f5f5;color:#111;border-radius:14px;padding:14px 16px;font-weight:600;z-index:9;display:flex;gap:12px;align-items:center;max-width:560px;margin:auto}
 #toast span{flex:1}#toast button{font-weight:800;min-height:32px}
 [hidden]{display:none!important}
@@ -274,18 +282,35 @@ const sheet = h => { $('dv').innerHTML = h; $('dv').scrollTop = 0; if (!$('dlg')
 const close = () => $('dlg').close();
 const head = (t, x = '') => `<div class="row"><h2 class="g">${esc(t)}</h2>${x}${ico('x', 'close', 'Đóng')}</div>`;
 
+/** Buổi cần tập kế tiếp: lịch hôm nay chưa tập, nếu xong rồi thì ngày gần nhất có lịch. */
+function nextUp() {
+  const n = new Date();
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i), done = L.on(D, d), x = L.plan(D, d).find(r => !done.some(w => w.routineID === r.id));
+    if (x) return {r: x, i, d};
+  }
+  // Chưa xếp lịch: lấy buổi đứng sau buổi vừa tập trong danh sách.
+  const a = D.routines, last = [...D.workouts].sort((p, q) => q.start - p.start).find(w => a.some(r => r.id === w.routineID));
+  return a.length ? {r: a[(a.findIndex(r => r.id === last?.routineID) + 1) % a.length], i: -1} : null;
+}
+const nSet = r => { const e = r.exerciseIDs.map(i => L.ex(D, i)).filter(Boolean); return `${e.length} bài · ${sum(e, x => L.tg(x, r).sets)} set`; };
 function today_() {
-  const done = L.on(D, new Date()), left = L.plan(D, new Date()).filter(r => !done.some(w => w.routineID === r.id));
-  const card = (r, big) => `<section class="card"><div class="row" style="align-items:flex-start"><div class="g"><h2 style="font-size:${big ? 28 : 20}px">${esc(r.name)}</h2>
-    <p class="dim s">${esc(r.exerciseIDs.map(i => L.ex(D, i)?.name).filter(Boolean).join(', ') || 'Chưa có bài nào')}</p>
-    ${!big && r.weekdays.length ? `<p class="gold s"><b>${DAYS.filter(d => r.weekdays.includes(d)).map(ds).join(', ')}</b></p>` : ''}</div>${ico('edit', 'editR:' + r.id, 'Sửa ' + r.name, 'gold')}</div>
-    <button class="${big ? 'btn' : 'q'}" data-a="start:${r.id}">Bắt đầu</button></section>`;
-  return `<h1>${full(new Date())}</h1>
-  ${standalone ? '' : `<section class="card"><b class="gold">Cài ra màn hình chính trước khi nhập số</b><p class="s">Trong Safari, bấm nút Chia sẻ, chọn Thêm vào MH chính, rồi mở app từ biểu tượng mới. Số nhập ở đây không tự chuyển sang app đó.</p></section>`}
-  ${done.length ? `<section class="card"><b class="gold">Đã tập hôm nay</b>${done.map(w => `<p class="dim">${esc(w.name)}: ${w.items.length} bài, ${sum(w.items, i => i.sets.length)} set</p>`).join('')}</section>` : ''}
-  ${!done.length && !left.length ? '<section class="card"><h2>Hôm nay không có lịch</h2><p class="dim">Chọn một buổi bên dưới để tập, hoặc xếp lịch ở mục Lịch.</p></section>' : ''}
-  ${left.map(r => card(r, true)).join('')}<h2>Các buổi tập</h2>${D.routines.map(r => card(r)).join('')}
-  <button class="q" data-a="editR:">Tạo buổi tập</button><button class="q" data-a="start:">Bắt đầu buổi tự do</button>`;
+  const up = nextUp(), n = new Date(), done = L.on(D, n), mon = new Date(n.getFullYear(), n.getMonth(), n.getDate() - (n.getDay() + 6) % 7);
+  const when = up && (up.i < 0 ? 'Tiếp theo' : up.i === 0 ? 'Hôm nay' : up.i === 1 ? 'Ngày mai' : dl(up.d.getDay() + 1));
+  const wk = DAYS.map((x, i) => { const d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i), ok = L.on(D, d).length, td = key(d) === key(n); return `<span class="${ok ? 'on' : ''} ${td ? 'td' : ''}" aria-label="${dl(x)}${ok ? ', đã tập' : ''}">${ds(x)}</span>`; }).join('');
+  return `<div class="ttl"><h1>${full(n)}</h1>${ico('plus', 'newMenu', 'Tạo buổi tập', 'gold')}</div>
+  ${standalone ? '' : `<section class="card" style="gap:6px"><b class="gold">Cài ra màn hình chính trước khi nhập số</b><p class="s dim">Safari: Chia sẻ, chọn Thêm vào MH chính, rồi mở từ biểu tượng mới.</p></section>`}
+  <section class="card hero"><div class="row"><div class="g"><p class="dim s">${up ? when : 'Chưa xếp lịch'}</p><h2>${up ? esc(up.r.name) : 'Buổi tự do'}</h2>${up ? `<p class="dim s">${nSet(up.r)}</p>` : ''}</div>
+    <button class="play" data-a="start:${up ? up.r.id : ''}" aria-label="Bắt đầu ${up ? esc(up.r.name) : 'buổi tự do'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5v15L20 12z"/></svg></button></div>
+    <div class="wk">${wk}</div>${done.length ? `<p class="gold s"><b>Đã tập hôm nay: ${esc(done.map(w => w.name).join(', '))}</b></p>` : ''}</section>
+  ${D.routines.length ? `<section class="card list">${D.routines.map(r => `<button class="li" data-a="rt:${r.id}"><span class="g up">${up?.r === r ? '<span class="gold s">Tiếp theo</span><br>' : ''}<b>${esc(r.name)}</b><br><span class="dim s">${nSet(r)}</span></span><span class="go">${I('right')}</span></button>`).join('')}</section>` : ''}`;
+}
+function rt_() {
+  const r = D.routines.find(x => x.id === U.page.id), e = r.exerciseIDs.map(i => L.ex(D, i)).filter(Boolean), dy = DAYS.filter(d => r.weekdays.includes(d)).map(dl).join(', ');
+  return `<div class="row">${ico('left', 'back', 'Quay lại')}<h2 class="g ex" style="text-align:center">${esc(r.name)}</h2>${ico('edit', 'editR:' + r.id, 'Sửa ' + r.name, 'gold')}</div>
+  <p class="dim s" style="text-align:center">${nSet(r)}${dy ? ' · ' + dy : ''}</p>
+  ${e.length ? `<section class="card list">${e.map(x => `<button class="li" data-a="stat:${x.id}"><span class="g"><b>${esc(x.name)}</b><br><span class="dim s">${tgTx(L.tg(x, r))}</span></span><span class="m">${I('right')}</span></button>`).join('')}</section>` : '<section class="card dim">Chưa có bài nào. Bấm nút bút chì để thêm.</section>'}
+  <div class="stick"><button class="btn" data-a="start:${r.id}">Bắt đầu</button></div>`;
 }
 function exCard(it, live) {
   const e = L.ex(D, it.exerciseID), tg = it.target || (e && L.tg(e)), pv = live ? L.prev(D, it.exerciseID, tg) : [], sg = live && e ? L.suggest(D, e, tg) : null;
@@ -355,10 +380,10 @@ function log_() {
 let last = '';
 function render() {
   const v = $('view'); if (U.work && !D.active) U.work = false;
-  if (U.page && !(U.page.t === 'log' ? D.workouts : D.exercises).some(x => x.id === U.page.id)) U.page = null;
+  if (U.page && !({log: D.workouts, rt: D.routines}[U.page.t] || D.exercises).some(x => x.id === U.page.id)) U.page = null;
   const id = U.work ? 'w' : U.page ? U.page.t + U.page.id : U.tab, y = v.scrollTop;
   v.innerHTML = U.work ? D.active.items.map(i => exCard(i, true)).join('') + '<button class="q" data-a="addIt">Thêm bài tập</button>'
-    : U.page ? (U.page.t === 'log' ? log_() : stat_()) : {today: today_, plan: plan_, stats: stats_, lib: lib_}[U.tab]();
+    : U.page ? ({log: log_, rt: rt_}[U.page.t] || stat_)() : {today: today_, plan: plan_, stats: stats_, lib: lib_}[U.tab]();
   v.scrollTop = id === last ? y : 0; last = id;
   $('top').hidden = !U.work; $('nav').hidden = U.work;
   if (U.work) $('top').innerHTML = ico('down', 'hideW', 'Thu nhỏ') + '<button class="fin" data-a="finish">FINISH</button><span class="t num" id="el"></span>' + ico('clock', 'restMenu', 'Đếm giờ nghỉ', 'gold') + ico('dots', 'wMenu', 'Thêm lựa chọn');
@@ -478,7 +503,7 @@ const clampI = (v, a, b, d) => { const n = num(v); return n === null ? d : Math.
 const A = {
   close, tab(t) { U.tab = t; U.page = null; render(); $('view').scrollTop = 0; }, back() { U.page = U.page?.from || null; render(); },
   openW() { U.work = true; render(); }, hideW() { U.work = false; render(); },
-  start(id) { if (D.active) sheet(head('Bạn đang có một buổi tập dở') + `<button class="btn" data-a="resume">Tiếp tục buổi đang tập</button><button class="red" data-a="go:${id}">Bỏ buổi đó, bắt đầu buổi mới</button>`); else go(id); },
+  start(id) { if (D.active) sheet(head('Bạn đang có buổi tập dở') + `<button class="btn" data-a="resume">Tiếp tục buổi đang tập</button><button class="red" data-a="go:${id}">Bỏ buổi đó, bắt đầu buổi mới</button>`); else go(id); },
   resume() { close(); A.openW(); }, go,
   done(i, s) {
     const [it, e] = find(i, s); if (!e) return;
@@ -531,7 +556,9 @@ const A = {
   wk(d) { d = +d; sheet(head(dl(d)) + (D.routines.map(r => `<label class="tg"><span>${esc(r.name)}</span><input type="checkbox" data-c="wk:${r.id}:${d}" ${r.weekdays.includes(d) ? 'checked' : ''}></label>`).join('') || '<p class="dim">Tạo buổi tập ở mục Tập trước đã.</p>')); },
   log(id) { U.page = {t: 'log', id, from: U.page}; render(); },
   delW(id) { const back = U.page?.from || null; undoable('Đã xoá buổi tập.', () => { D.workouts = D.workouts.filter(w => w.id !== id); U.page = back; }); },
-  stat(id) { U.page = {t: 'stat', id}; U.sel = null; const p = L.points(D, id); if (p.length && !p.some(x => MET.weight[2](x) > 0)) U.met = 'reps'; else if (U.met === 'reps') U.met = 'weight'; render(); },
+  rt(id) { U.page = {t: 'rt', id}; render(); },
+  newMenu() { sheet(head('Thêm') + '<button class="q" data-a="editR:">Tạo buổi tập</button><button class="q" data-a="start:">Bắt đầu buổi tự do</button>'); },
+  stat(id) { U.page = {t: 'stat', id, from: U.page}; U.sel = null; const p = L.points(D, id); if (p.length && !p.some(x => MET.weight[2](x) > 0)) U.met = 'reps'; else if (U.met === 'reps') U.met = 'weight'; render(); },
   met(m) { U.met = m; render(); }, rng(n) { U.range = +n; U.sel = null; render(); },
   editR(id) { const r = D.routines.find(x => x.id === id); draft = r ? JSON.parse(JSON.stringify(r)) : {id: uid(), name: '', exerciseIDs: [], weekdays: []}; routineSheet(); },
   rd(d) { d = +d; draft.weekdays = draft.weekdays.includes(d) ? draft.weekdays.filter(x => x !== d) : [...draft.weekdays, d]; routineSheet(); },
