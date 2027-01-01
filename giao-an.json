@@ -1,0 +1,505 @@
+{
+ "type": "so-tap-giao-an",
+ "version": 1,
+ "id": "2027-01-02-7-ngay",
+ "days": [
+  {
+   "name": "Pull A - SmallGym",
+   "weekday": 2,
+   "items": [
+    {
+     "name": "Weighted Pull Up",
+     "muscle": "lats",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Chest Supported T-Bar Row",
+     "muscle": "back",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Cable Single Arm Lat Pulldown",
+     "muscle": "lats",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Close Grip Seated Cable Row",
+     "muscle": "back",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 180
+    },
+    {
+     "name": "Rope Pullover",
+     "muscle": "lats",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Seated Dumbbell Curl",
+     "muscle": "biceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Cable Hammer Curls",
+     "muscle": "biceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Romanian Deadlift",
+     "muscle": "glutes",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    }
+   ]
+  },
+  {
+   "name": "Push A - SmallGym",
+   "weekday": 3,
+   "items": [
+    {
+     "name": "Bench Press",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 180
+    },
+    {
+     "name": "Smith Incline Bench Press",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Flat Bench Cable Fly",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Incline Cable Fly",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "High-to-Low Cable Fly",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "JM Press",
+     "muscle": "triceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Overhead Extension (SmallGym)",
+     "muscle": "triceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Leg Extensions",
+     "muscle": "legs",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 180
+    }
+   ]
+  },
+  {
+   "name": "Pull B - Whey Gym 2",
+   "weekday": 4,
+   "items": [
+    {
+     "name": "Machine Lat Pulldown",
+     "muscle": "lats",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Chest Supported Row",
+     "muscle": "back",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Single Arm Machine Pulldown",
+     "muscle": "lats",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Plate-Loaded Low Row",
+     "muscle": "back",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Machine Lat Pullover",
+     "muscle": "lats",
+     "sets": 3,
+     "repMin": 10,
+     "repMax": 15,
+     "rest": 90
+    },
+    {
+     "name": "Seated Dumbbell Curl",
+     "muscle": "biceps",
+     "sets": 3,
+     "repMin": 10,
+     "repMax": 15,
+     "rest": 75
+    },
+    {
+     "name": "Machine Bicep Curl",
+     "muscle": "biceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Seated Leg Curl",
+     "muscle": "legs",
+     "sets": 3,
+     "repMin": 10,
+     "repMax": 15,
+     "rest": 75
+    }
+   ]
+  },
+  {
+   "name": "Push B - WheyGym 2",
+   "weekday": 5,
+   "items": [
+    {
+     "name": "Incline Machine Chest Press",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 180
+    },
+    {
+     "name": "Dumbbell Bench Press",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Pec Deck",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Incline Cable Fly",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "High To Low Chest Machine",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Dip Machine Whey 2",
+     "muscle": "triceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 180
+    },
+    {
+     "name": "Overhead Extension (Whey)",
+     "muscle": "triceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Barbell Squat",
+     "muscle": "legs",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 180
+    }
+   ]
+  },
+  {
+   "name": "Pull C - WheyGym 1",
+   "weekday": 6,
+   "items": [
+    {
+     "name": "Machine Row",
+     "muscle": "back",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Plate-Loaded Lat Pulldown",
+     "muscle": "lats",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Single Arm Machine Pulldown",
+     "muscle": "lats",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Cable Row",
+     "muscle": "back",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Dumbbell Pullover",
+     "muscle": "lats",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Seated Dumbbell Curl",
+     "muscle": "biceps",
+     "sets": 3,
+     "repMin": 10,
+     "repMax": 15,
+     "rest": 90
+    },
+    {
+     "name": "Machine Preacher Curl",
+     "muscle": "biceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 90
+    },
+    {
+     "name": "Hip Abductor",
+     "muscle": "glutes",
+     "sets": 3,
+     "repMin": 10,
+     "repMax": 15,
+     "rest": 90
+    }
+   ]
+  },
+  {
+   "name": "Push C - WheyGym 1",
+   "weekday": 7,
+   "items": [
+    {
+     "name": "Machine Chest Press",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 10,
+     "rest": 150
+    },
+    {
+     "name": "Plate-Loaded Incline Press",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Incline Cable Fly",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 180
+    },
+    {
+     "name": "Pec Deck",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 10,
+     "repMax": 15,
+     "rest": 75
+    },
+    {
+     "name": "High To Low Chest Machine",
+     "muscle": "chest",
+     "sets": 3,
+     "repMin": 12,
+     "repMax": 20,
+     "rest": 60
+    },
+    {
+     "name": "Dip Machine Whey 2",
+     "muscle": "triceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 180
+    },
+    {
+     "name": "Assisted Dips",
+     "muscle": "triceps",
+     "sets": 3,
+     "repMin": 10,
+     "repMax": 15,
+     "rest": 90
+    },
+    {
+     "name": "Overhead Extension (Whey)",
+     "muscle": "triceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Adductor Machine",
+     "muscle": "legs",
+     "sets": 3,
+     "repMin": 10,
+     "repMax": 15,
+     "rest": 90
+    }
+   ]
+  },
+  {
+   "name": "Recovery Workout",
+   "weekday": 1,
+   "items": [
+    {
+     "name": "Shoulder Machine Press",
+     "muscle": "shoulders",
+     "sets": 3,
+     "repMin": 6,
+     "repMax": 8,
+     "rest": 180
+    },
+    {
+     "name": "Cable Lateral Raise",
+     "muscle": "shoulders",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Cable Rear Delt Fly",
+     "muscle": "shoulders",
+     "sets": 3,
+     "repMin": 10,
+     "repMax": 15,
+     "rest": 120
+    },
+    {
+     "name": "Dip Machine Whey 2",
+     "muscle": "triceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 180
+    },
+    {
+     "name": "Overhead Extension (Whey)",
+     "muscle": "triceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Machine Bicep Curl",
+     "muscle": "biceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Seated Dumbbell Curl",
+     "muscle": "biceps",
+     "sets": 3,
+     "repMin": 8,
+     "repMax": 12,
+     "rest": 120
+    },
+    {
+     "name": "Hip Thrust Machine",
+     "muscle": "glutes",
+     "sets": 3,
+     "repMin": 10,
+     "repMax": 15,
+     "rest": 90
+    }
+   ]
+  }
+ ]
+}

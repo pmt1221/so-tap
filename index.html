@@ -346,7 +346,7 @@ function draw() {
 }
 function lib_() {
   return `<div class="row"><h1 class="g">Bài tập</h1>${ico('plus', 'addEx', 'Thêm bài', 'gold')}</div>${Object.keys(MUS).map(m => { const a = L.lib(D).filter(e => e.muscle === m); return a.length ? `<section class="card" style="gap:0"><b class="gold">${MUS[m]}</b>${a.map(e => `<button class="li" data-a="editE:${e.id}"><span class="g"><b>${esc(e.name)}</b><br><span class="dim s">${e.sets} set, ${e.repMin}-${e.repMax} rep, nghỉ ${rt(e.rest)}</span></span><span class="m">${I('right')}</span></button>`).join('')}</section>` : ''; }).join('')}
-  <section class="card"><h2>Dữ liệu</h2><p class="dim s">Dữ liệu chỉ nằm trên máy này. Xoá biểu tượng app là mất, nên hãy lưu một bản vào Tệp mỗi tuần.</p><button class="q" data-a="backup">Tạo bản sao lưu</button><button class="q" data-a="restore">Nhập giáo án hoặc khôi phục từ tệp</button></section>`;
+  <section class="card"><h2>Dữ liệu</h2><p class="dim s">Dữ liệu chỉ nằm trên máy này. Xoá biểu tượng app là mất, nên hãy lưu một bản vào Tệp mỗi tuần.</p><button class="q" data-a="progGet">Tải giáo án mới nhất</button><button class="q" data-a="backup">Tạo bản sao lưu</button><button class="q" data-a="restore">Nhập giáo án hoặc khôi phục từ tệp</button></section>`;
 }
 function log_() {
   const w = cur(), d = D8(w.start);
@@ -448,6 +448,22 @@ function progSheet(p) {
   prog = p;
   sheet(head('Tạo lịch tập mới') + `<p class="dim">Thay lịch hằng tuần hiện tại. Các buổi đã ghi và mức ban đầu vẫn giữ nguyên.</p><section class="card" style="gap:0">${p.days.map(d => `<div class="li"><b style="width:84px">${dl(d.weekday)}</b><span class="g"><b class="gold">${esc(d.name)}</b><br><span class="dim s">${d.items.length} bài</span></span></div>`).join('')}</section><button class="btn" data-a="progOK">Tạo lịch này</button><button class="q" data-a="close">Huỷ</button>`);
 }
+// Giáo án Claude đưa lên cùng app: hỏi một lần, bấm đồng ý mới thay lịch.
+const PK = 'so-tap-giao-an';
+const seen = id => { try { if (id) localStorage.setItem(PK, id); return localStorage.getItem(PK); } catch { return id; } };
+async function getProg(asked) {
+  try {
+    const x = await fetch('giao-an.json', {cache: 'no-store'}); if (!x.ok) throw 0;
+    const p = await x.json(); if (p?.type !== 'so-tap-giao-an' || !p.id) throw 0;
+    if (!asked) {
+      if (seen() === p.id || D.active || $('dlg').open) return;
+      const low = t => t.trim().toLowerCase();
+      if (p.days.every(d => D.routines.some(r => low(r.name) === low(d.name) && r.weekdays.includes(d.weekday)))) return seen(p.id);
+      seen(p.id);
+    }
+    progSheet(p);
+  } catch { if (asked) toast('Chưa tải được giáo án. Kiểm tra mạng rồi thử lại.'); }
+}
 function finSheet() {
   const g = L.gaps(D, D.active);
   sheet(head('Kết thúc buổi tập') + `<p class="dim">${g.length ? 'Những set chưa điền sẽ lấy kết quả buổi trước. Tắt bài nào bạn không tập.' : 'Bạn đã điền đủ tất cả các set.'}</p>${g.map(x => `<section class="card" style="gap:4px">${x.fill.length ? `<label class="tg"><span>${esc(x.name)}</span><input type="checkbox" data-c="nf:${x.id}" ${noFill.has(x.id) ? '' : 'checked'}></label>${noFill.has(x.id) ? '' : `<p class="gold s"><b>Điền: ${setTx(x.fill)}</b></p>`}` : `<b>${esc(x.name)}</b>`}${x.drop ? `<p class="dim s">${x.drop} set chưa có kết quả cũ nên sẽ không lưu.</p>` : ''}</section>`).join('')}
@@ -530,6 +546,7 @@ const A = {
     tgSheet(e.name, o, t => { it.target = fixTg(t, o); const r = D.routines.find(x => x.id === D.active?.routineID); if (r?.exerciseIDs.includes(e.id)) (r.targets = r.targets || {})[e.id] = it.target; save(); close(); render(); });
   },
   tgOK() { const f = onTg; onTg = null; f?.(draft); },
+  progGet() { getProg(true); },
   progOK() { const p = prog; prog = null; close(); undoable('Đã tạo lịch tập mới.', () => { L.program(D, p); U.page = null; U.work = false; U.tab = 'plan'; }); },
   editE(id) { draft = JSON.parse(JSON.stringify(L.ex(D, id))); onSaved = null; exSheet(); },
   pnew() { const cb = pickCb; draft = mkEx($('q').value.trim(), 'other'); onSaved = id => { pickCb = cb; usePick(id); }; exSheet(); },
@@ -587,6 +604,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' || location.h
   sw?.addEventListener('controllerchange', () => { if (had) toast('Đã có bản mới.', () => location.reload(), 'Tải lại'); });
 }
 render(); if (bootMsg) toast(bootMsg);
+getProg();
 }
 </script>
 </body>
