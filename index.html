@@ -79,6 +79,17 @@ label .f,select.f,.txt{color:#fff}.txt{text-align:left;padding:0 14px;font-size:
 .tg input:checked{background:var(--main)}.tg input:checked::after{left:22px}
 .days{display:flex;gap:6px}.days button{flex:1;height:44px;border-radius:10px;background:var(--field);font-weight:700;font-size:14px}.days [aria-pressed=true]{background:var(--main);color:#fff}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#rest .rt{flex:1;text-align:left;background:none;padding:0;border-radius:0}
+.grab{width:44px;height:5px;border-radius:3px;background:#55555a;margin:-8px auto 0;flex:none}
+.tm{display:flex;flex-direction:column;align-items:center;gap:clamp(18px,3.4vh,34px);touch-action:pan-y}
+.tm>*{flex:none}.tm .row{width:100%}.tm h2{letter-spacing:1.5px;text-transform:uppercase;text-align:center}
+.sq{width:46px;height:46px;border-radius:15px;border:1px solid var(--line);display:grid;place-items:center}.sq svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tm .seg{width:100%;border-radius:24px;background:#232326}.tm .seg button{min-height:44px;border-radius:22px;font-size:17px;font-weight:800}
+.ring{position:relative;width:min(66vw,34vh,300px);aspect-ratio:1}.ring svg{width:100%;height:100%;transform:rotate(-90deg);display:block}
+.ring circle{fill:none;stroke-width:9}.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:min(17vw,9vh,76px);font-weight:900;letter-spacing:-1px}.ring b.l{font-size:min(13vw,7vh,58px)}
+.ctl{display:flex;align-items:center;justify-content:center;gap:30px}.ctl .p{width:86px;height:86px;border-radius:50%;background:var(--main);display:grid;place-items:center}.ctl .p svg{width:36px;height:36px;fill:#fff}
+.ctl .k{min-width:58px;height:58px;padding:0 8px;border-radius:18px;border:1px solid var(--line);font-size:19px;font-weight:800}.ctl .k:disabled{opacity:.35}
+.pre{display:flex;gap:8px;width:100%}.pre button{flex:1;height:50px;border-radius:15px;border:1px solid var(--line);font-size:16px;font-weight:800}.pre [aria-pressed=true]{background:var(--main);border-color:var(--main)}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:#f5f5f5;color:#111;border-radius:14px;padding:14px 16px;font-weight:600;z-index:9;display:flex;gap:12px;align-items:center;max-width:560px;margin:auto}
 #toast span{flex:1}#toast button{font-weight:800;min-height:32px}
 [hidden]{display:none!important}
@@ -205,7 +216,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 // ---------- Giao diện ----------
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const P = {down: 'M6 9l6 6 6-6', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', dots: 'M12 5v.01M12 12v.01M12 19v.01', menu: 'M4 7h16M4 12h16M4 17h16', clock: 'M12 8v5l3 2M12 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 1h6', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', up: 'M6 15l6-6 6 6', x: 'M6 6l12 12M18 6L6 18', check: 'M5 13l5 5L20 7', plus: 'M12 5v14M5 12h14',
+const P = {down: 'M6 9l6 6 6-6', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', dots: 'M12 5v.01M12 12v.01M12 19v.01', menu: 'M4 7h16M4 12h16M4 17h16', clock: 'M12 8v5l3 2M12 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 1h6', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', up: 'M6 15l6-6 6 6', x: 'M6 6l12 12M18 6L6 18', check: 'M5 13l5 5L20 7', gear: 'M4 7h8M18 7h2M15 4.5v5M4 17h2M12 17h8M9 14.5v5', plus: 'M12 5v14M5 12h14',
   gym: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', cal: 'M4 6h16v15H4zM4 11h16M8 3v4M16 3v4', chart: 'M4 4v16h16M7 15l4-5 3 3 5-7', list: 'M9 6h11M9 12h11M9 18h11M4 6v.01M4 12v.01M4 18v.01'};
 const I = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const ico = (n, a, label, x = '') => `<button class="ic ${x}" data-a="${a}" aria-label="${esc(label)}">${I(n)}</button>`;
@@ -215,7 +226,12 @@ const clk = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600
 const rt = s => s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút' + (s % 60 ? ` ${s % 60} giây` : '');
 const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const today = new Date();
-const U = {tab: 'today', page: null, work: false, month: new Date(today.getFullYear(), today.getMonth(), 1), day: today, met: 'weight', range: 0, sel: null, rest: 0, beeped: false};
+const U = {tab: 'today', page: null, work: false, month: new Date(today.getFullYear(), today.getMonth(), 1), day: today, met: 'weight', range: 0, sel: null};
+// Đồng hồ: lưu riêng để còn chạy đúng khi iPhone tải lại app giữa giờ nghỉ.
+const TK = 'so-tap-dong-ho', T = {st: 'idle', end: 0, left: 60000, total: 60000, mode: 'timer', swAt: 0, swAcc: 0, sound: true, auto: true};
+try { const o = JSON.parse(localStorage.getItem(TK)); for (const k in T) if (o && typeof o[k] === typeof T[k]) T[k] = o[k]; if (T.st === 'run' && T.end < Date.now() - 60000) { T.st = 'idle'; T.left = T.total; } } catch {}
+const saveT = () => { try { localStorage.setItem(TK, JSON.stringify(T)); } catch {} };
+let setting = false;
 let draft = null, onSaved = null, pickCb = null, noFill = new Set(), tt;
 
 function toast(m, undo, label = 'Hoàn tác') {
@@ -327,20 +343,41 @@ let ac, lock;
 function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} }
 function beep() { if (!ac) return; try { [0, .25, .5].forEach(t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .25; o.connect(g).connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .15); }); } catch {} navigator.vibrate?.(300); }
 async function wake() { try { if (U.work && !document.hidden) { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen'); } else if (lock) { const l = lock; lock = null; await l.release(); } } catch {} }
+const leftMs = () => T.st === 'run' ? Math.max(0, T.end - Date.now()) : T.st === 'done' ? 0 : T.left;
+const swMs = () => T.swAcc + (T.swAt ? Date.now() - T.swAt : 0);
+const CIRC = 2 * Math.PI * 45, tmOpen = () => $('dlg').open && $('tmB');
+/** Gọi sau mỗi lần đổi trạng thái đồng hồ. */
+function timerChanged() { saveT(); rest(); if (tmOpen()) timerSheet(); tick(); }
 function rest() {
-  const r = $('rest'); r.hidden = !U.rest || !U.work; if (r.hidden) return;
-  const on = U.rest > Date.now();
-  r.innerHTML = `<span style="flex:1">${on ? 'Nghỉ' : 'Hết giờ nghỉ'}<b class="num" id="rl"></b></span>${on ? '<button data-a="rest:-15">-15</button><button data-a="rest:15">+15</button>' : ''}<button data-a="rest:0">${on ? 'Bỏ qua' : 'Đóng'}</button>`;
+  const r = $('rest'); r.hidden = !U.work || T.st === 'idle'; if (r.hidden) return;
+  const on = T.st !== 'done';
+  r.innerHTML = `<button class="rt" data-a="restMenu" aria-label="Mở đồng hồ nghỉ">${T.st === 'pause' ? 'Tạm dừng' : on ? 'Nghỉ' : 'Hết giờ nghỉ'}<b class="num" id="rl"></b></button>${on ? '<button data-a="rest:-15">-15</button><button data-a="rest:15">+15</button>' : ''}<button data-a="restStop">${on ? 'Bỏ qua' : 'Đóng'}</button>`;
 }
-function startRest(s) { audio(); U.rest = Date.now() + s * 1000; U.beeped = false; rest(); tick(); }
+function startRest(s) { if (T.sound) audio(); T.total = s * 1000; T.end = Date.now() + T.total; T.st = 'run'; T.mode = 'timer'; timerChanged(); }
+function stopRest() { T.st = 'idle'; T.left = T.total; timerChanged(); }
+function timerSheet() {
+  const tm = T.mode === 'timer', run = tm ? T.st === 'run' : !!T.swAt;
+  const box = setting ? `<label class="tg" style="width:100%"><span>Tự đếm giờ khi xong một set</span><input type="checkbox" id="tAuto" data-c="tset:auto" ${T.auto ? 'checked' : ''}></label><label class="tg" style="width:100%"><span>Kêu bíp khi hết giờ</span><input type="checkbox" id="tSound" data-c="tset:sound" ${T.sound ? 'checked' : ''}></label><p class="dim s" style="width:100%">Chuông chỉ kêu khi app đang mở trên màn hình. Giờ nghỉ của từng bài chỉnh ở mục Bài tập.</p><button class="btn" data-a="tSet">Xong</button>` : `
+    <div class="seg"><button data-a="tMode:timer" aria-pressed="${tm}">Đếm ngược</button><button data-a="tMode:sw" aria-pressed="${!tm}">Bấm giờ</button></div>
+    <div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" stroke="#2c2c2f"/><circle id="tmR" cx="50" cy="50" r="45" stroke="#b01c3c" stroke-dasharray="${CIRC}"/></svg><b class="num" id="tmB" role="timer"></b></div>
+    <div class="ctl">${tm ? `<button class="k" data-a="rest:-15" aria-label="Bớt 15 giây">-15</button>` : `<button class="k" data-a="swReset" ${T.swAt || T.swAcc ? '' : 'disabled'}>Đặt lại</button>`}
+    <button class="p" data-a="tPlay" aria-label="${run ? 'Tạm dừng' : 'Chạy'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${run ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 3.5v17L21 12z'}"/></svg></button>
+    ${tm ? `<button class="k" data-a="rest:15" aria-label="Thêm 15 giây">+15</button>` : '<span style="width:84px"></span>'}</div>
+    ${tm ? `<div class="pre">${[60, 90, 120, 180, 300].map(x => `<button data-a="tPre:${x}" aria-pressed="${T.total === x * 1000}">${Math.floor(x / 60)}:${pad(x % 60)}</button>`).join('')}</div>` : ''}`;
+  sheet(`<div class="tm"><div class="grab"></div><div class="row"><button class="sq" data-a="tSet" aria-label="Cài đặt đồng hồ" aria-pressed="${setting}">${I('gear')}</button><h2 class="g">${setting ? 'Cài đặt' : 'Đồng hồ nghỉ'}</h2><button class="sq" data-a="close" aria-label="Đóng">${I('x')}</button></div>${box}</div>`);
+}
 function tick() {
   if ($('el') && D.active) $('el').textContent = clk(nowS() - D.active.start);
-  if (!U.rest) return;
-  const l = (U.rest - Date.now()) / 1000;
-  if (l <= 0 && !U.beeped) { U.beeped = true; if (l > -5) beep(); rest(); }
-  if ($('rl')) $('rl').textContent = clk(Math.ceil(l));
+  if (T.st === 'run' && Date.now() >= T.end) { const late = Date.now() - T.end; T.st = 'done'; if (T.sound && late < 5000) beep(); return timerChanged(); }
+  const l = leftMs(), tx = clk(Math.ceil(l / 1000));
+  if ($('rl')) $('rl').textContent = tx;
+  if (tmOpen()) {
+    const tm = T.mode === 'timer', w = swMs(), v = tm ? tx : clk(w / 1000);
+    $('tmB').textContent = v; $('tmB').className = 'num' + (v.length > 5 ? ' l' : '');
+    $('tmR').style.strokeDashoffset = CIRC * (1 - (tm ? Math.min(1, l / T.total) : w % 60000 / 60000));
+  }
 }
-setInterval(tick, 500);
+setInterval(tick, 250);
 document.addEventListener('visibilitychange', () => { tick(); wake(); });
 
 // ---------- Bảng nhập ----------
@@ -373,7 +410,7 @@ function finSheet() {
 }
 const ask = (t, a, yes) => sheet(head(t) + `<button class="btn" data-a="${a}">${yes}</button><button class="q" data-a="close">Huỷ</button>`);
 const find = (i, s) => { const it = cur()?.items.find(x => x.id === i); return [it, it?.sets.find(x => x.id === s)]; };
-const go = id => { D.active = L.workout(D, D.routines.find(r => r.id === id)); U.work = true; U.rest = 0; save(); close(); render(); };
+const go = id => { D.active = L.workout(D, D.routines.find(r => r.id === id)); U.work = true; stopRest(); save(); close(); render(); };
 const usePick = id => { const f = pickCb; pickCb = null; close(); save(); f?.(id); };
 const clampI = (v, a, b, d) => { const n = num(v); return n === null ? d : Math.min(b, Math.max(a, Math.round(n))); };
 
@@ -388,7 +425,7 @@ const A = {
       const p = L.prev(D, it.exerciseID)[it.sets.indexOf(e)], r = e.reps ?? p?.reps;
       if (!(r > 0)) return toast('Nhập số rep trước đã.');
       e.reps = r; e.weight = e.weight ?? p?.weight ?? 0; e.auto = false; e.done = true;
-      const x = L.ex(D, it.exerciseID); if (x?.rest) startRest(x.rest);
+      const x = L.ex(D, it.exerciseID); if (x?.rest && T.auto) startRest(x.rest);
     }
     save(); render();
   },
@@ -400,15 +437,32 @@ const A = {
   mv(i, by) { const a = cur().items, n = a.findIndex(x => x.id === i), m = n + +by; if (a[m]) [a[n], a[m]] = [a[m], a[n]]; close(); save(); render(); },
   delI(i) { close(); undoable('Đã bỏ bài khỏi buổi.', () => { const w = cur(); w.items = w.items.filter(x => x.id !== i); }); },
   addIt() { pick(D.active.items.map(i => i.exerciseID), id => { D.active.items.push(L.item(D, L.ex(D, id))); save(); render(); }); },
-  restMenu() { sheet(head('Đếm giờ nghỉ') + [60, 90, 120, 180, 240, 300].map(s => `<button class="q" data-a="rs:${s}">${rt(s)}</button>`).join('')); },
-  rs(s) { close(); startRest(+s); }, rest(s) { if (+s) U.rest = Math.max(Date.now() + 1000, U.rest + s * 1000); else U.rest = 0; rest(); tick(); },
+  restMenu() { setting = false; timerSheet(); tick(); },
+  rest(s) {
+    s = s * 1000; if (T.st === 'done') { T.st = 'idle'; T.left = T.total; }
+    if (T.st === 'run') { T.end = Math.max(Date.now() + 1000, T.end + s); T.total = Math.max(T.total, T.end - Date.now()); }
+    else if (T.st === 'pause') { T.left = Math.max(1000, T.left + s); T.total = Math.max(T.total, T.left); }
+    else T.left = T.total = Math.min(3600000, Math.max(15000, T.total + s));
+    timerChanged();
+  },
+  restStop: stopRest,
+  tPre(s) { T.total = T.left = s * 1000; if (T.st === 'run') T.end = Date.now() + T.total; else T.st = 'idle'; timerChanged(); },
+  tPlay() {
+    if (T.mode === 'sw') { if (T.swAt) { T.swAcc = swMs(); T.swAt = 0; } else T.swAt = Date.now(); }
+    else if (T.st === 'run') { T.left = leftMs(); T.st = 'pause'; }
+    else { if (T.sound) audio(); T.end = Date.now() + (T.st === 'pause' ? T.left : T.total); T.st = 'run'; }
+    timerChanged();
+  },
+  swReset() { T.swAt = T.swAcc = 0; timerChanged(); },
+  tMode(m) { T.mode = m; timerChanged(); },
+  tSet() { setting = !setting; timerSheet(); tick(); },
   wMenu() { sheet(head('Buổi tập') + '<button class="q" data-a="addIt">Thêm bài tập</button><button class="red" data-a="drop">Bỏ buổi tập, không lưu</button>'); },
-  drop() { close(); U.rest = 0; undoable('Đã bỏ buổi tập.', () => { D.active = null; }); },
+  drop() { close(); stopRest(); undoable('Đã bỏ buổi tập.', () => { D.active = null; }); },
   finish() { noFill = new Set(); finSheet(); },
   finOK() {
     const w = L.finish(D, D.active, noFill); if (!w) { close(); return toast('Chưa có set nào để lưu. Nhập ít nhất một set rồi kết thúc.'); }
     const pr = w.items.filter(i => { const b = L.best(D, i.exerciseID); return b && Math.max(...i.sets.map(epley)) > epley(b) + .001; }).map(i => i.name);
-    D.workouts.push(w); D.active = null; U.work = false; U.rest = 0; U.tab = 'today'; U.page = null; save(); close(); render();
+    D.workouts.push(w); D.active = null; U.work = false; stopRest(); U.tab = 'today'; U.page = null; save(); close(); render();
     toast(`Đã lưu ${w.items.length} bài, ${sum(w.items, i => i.sets.length)} set.${pr.length ? ` Kỷ lục mới: ${pr.join(', ')}.` : ''}`);
   },
   mon(n) { U.month = new Date(U.month.getFullYear(), U.month.getMonth() + +n, 1); render(); },
@@ -459,6 +513,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const c = e.target.dataset.c; if (!c) return; const [a, i, d] = c.split(':');
   if (a === 'plan') { L.toggle(D, i, U.day); save(); render(); }
+  if (a === 'tset') { T[i] = e.target.checked; saveT(); }
   if (a === 'nf') { noFill.has(i) ? noFill.delete(i) : noFill.add(i); finSheet(); }
   if (a === 'wk') { const r = D.routines.find(x => x.id === i); r.weekdays = e.target.checked ? [...r.weekdays, +d] : r.weekdays.filter(x => x !== +d); save(); render(); }
 });
@@ -468,6 +523,10 @@ $('file').onchange = async e => {
   try { const d = JSON.parse(await f.text()); if (!valid(d)) throw 0; undoable(`Đã khôi phục ${d.workouts.length} buổi tập.`, () => { D = norm(d); U.page = null; U.work = false; }); }
   catch { toast('Tệp này không phải bản sao lưu của Sổ Tập.'); }
 };
+// Vuốt bảng đồng hồ xuống để đóng.
+let y0 = null;
+$('dv').addEventListener('touchstart', e => { y0 = e.target.closest('.tm') ? e.touches[0].clientY : null; }, {passive: true});
+$('dv').addEventListener('touchend', e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 80) close(); y0 = null; });
 addEventListener('resize', draw);
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {
   const sw = navigator.serviceWorker, had = sw?.controller;
