@@ -98,6 +98,8 @@ label .f,select.f,.txt{color:#fff}.txt{text-align:left;padding:0 14px;font-size:
 .list{padding:4px 16px;gap:0}.list .li{min-height:72px;padding:12px 0}.list b{font-size:18px;font-weight:800;overflow-wrap:anywhere}.list .up b{text-transform:uppercase}
 .go{width:38px;height:38px;border-radius:50%;border:2px solid var(--main);color:var(--gold);display:grid;place-items:center;flex:none}.go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .stick{position:sticky;bottom:0;padding-top:10px;background:linear-gradient(#0000,#000 30%)}
+.tb{width:100%;border-collapse:collapse;font-size:15px}.tb th{font-size:13px;font-weight:600;color:var(--dim);text-align:right;vertical-align:bottom;padding:0 0 8px 8px;line-height:1.25}.tb td{border-top:1px solid #262628;padding:10px 0 10px 8px;text-align:right;white-space:nowrap}
+.tb th:nth-child(-n+2),.tb td:nth-child(-n+2){text-align:left}.tb th:first-child,.tb td:first-child{padding-left:0}.tb tr{cursor:pointer}.tb button{text-align:left;min-height:44px;min-width:40px;line-height:1.3}.tb td:nth-child(2) span{font-weight:600}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:#f5f5f5;color:#111;border-radius:14px;padding:14px 16px;font-weight:600;z-index:9;display:flex;gap:12px;align-items:center;max-width:560px;margin:auto}
 #toast span{flex:1}#toast button{font-weight:800;min-height:32px}
 [hidden]{display:none!important}
@@ -181,7 +183,14 @@ const L = {
     }).filter(it => it.sets.length);
     return items.length ? {...w, end: nowS(), items} : null;
   },
-  points: (d, id) => [...d.workouts].sort((a, b) => a.start - b.start).map(w => ({id: w.id, t: w.start, sets: L.of(w, id).filter(s => s.reps > 0)})).filter(p => p.sets.length).map(p => ({...p, auto: p.sets.every(s => s.auto)})),
+  /** 1RM trung bình của buổi: Epley cho từng set rồi lấy trung bình. Chỉ dùng để tính % tăng tiến. */
+  avg1RM: sets => sum(sets, epley) / sets.length,
+  /** Thêm gain (% so buổi đầu) và step (% so buổi trước). Bài không dùng tạ thì so theo số rep trung bình. */
+  growth(ps) {
+    const body = ps.every(p => L.avg1RM(p.sets) === 0), v = ps.map(p => body ? sum(p.sets, s => s.reps) / p.sets.length : L.avg1RM(p.sets)), base = v.find(x => x > 0);
+    return ps.map((p, i) => ({...p, gain: v[i] > 0 ? (v[i] / base - 1) * 100 : 0, step: i && v[i - 1] > 0 ? (v[i] / v[i - 1] - 1) * 100 : null}));
+  },
+  points: (d, id) => L.growth([...d.workouts].sort((a, b) => a.start - b.start).map(w => ({id: w.id, t: w.start, sets: L.of(w, id).filter(s => s.reps > 0)})).filter(p => p.sets.length).map(p => ({...p, auto: p.sets.every(s => s.auto)}))),
   best: (d, id) => [...d.workouts.flatMap(w => L.of(w, id)), ...(L.ex(d, id)?.baseline || [])].filter(s => s.reps > 0).reduce((b, s) => !b || epley(s) > epley(b) || (epley(s) === epley(b) && s.reps > b.reps) ? s : b, null),
   suggest(d, e, t) {
     const p = L.prev(d, e.id, t, true), top = Math.max(0, ...p.map(s => s.weight || 0));
@@ -223,8 +232,8 @@ const L = {
   }
 };
 const MET = {
+  gain: ['Tăng tiến', '%', p => p.gain, 'Mức tăng so với buổi đầu, tính theo 1RM trung bình của các set (công thức Epley). Tăng khi bạn nâng tạ hoặc thêm rep.'],
   weight: ['Mức tạ', 'kg', p => Math.max(...p.sets.map(s => s.weight || 0)), 'Mức tạ nặng nhất trong mỗi buổi.'],
-  oneRM: ['1RM', 'kg', p => Math.max(...p.sets.map(epley)), 'Mức tạ tối đa ước tính cho 1 rep (công thức Epley). Chỉ số này tăng cả khi bạn giữ tạ mà thêm rep.'],
   volume: ['Khối lượng', 'kg', p => sum(p.sets, s => (s.weight || 0) * s.reps), 'Tổng tạ × rep của tất cả các set trong buổi.'],
   reps: ['Số rep', 'rep', p => sum(p.sets, s => s.reps), 'Tổng số rep của tất cả các set trong buổi.']
 };
@@ -263,7 +272,7 @@ const clk = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600
 const rt = s => s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút' + (s % 60 ? ` ${s % 60} giây` : '');
 const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const today = new Date();
-const U = {tab: 'today', page: null, work: false, month: new Date(today.getFullYear(), today.getMonth(), 1), day: today, met: 'weight', range: 0, sel: null};
+const U = {tab: 'today', page: null, work: false, month: new Date(today.getFullYear(), today.getMonth(), 1), day: today, met: 'gain', range: 0, sel: null};
 // Đồng hồ: lưu riêng để còn chạy đúng khi iPhone tải lại app giữa giờ nghỉ.
 const TK = 'so-tap-dong-ho', T = {st: 'idle', end: 0, left: 60000, total: 60000, mode: 'timer', swAt: 0, swAcc: 0, sound: true, auto: true};
 try { const o = JSON.parse(localStorage.getItem(TK)); for (const k in T) if (o && typeof o[k] === typeof T[k]) T[k] = o[k]; if (T.st === 'run' && T.end < Date.now() - 60000) { T.st = 'idle'; T.left = T.total; } } catch {}
@@ -339,11 +348,15 @@ function plan_() {
     <p class="dim s" style="margin-top:8px">Lịch riêng cho ngày này</p>${D.routines.map(r => `<label class="tg"><span>${esc(r.name)}</span><input type="checkbox" data-c="plan:${r.id}" ${pl.includes(r) ? 'checked' : ''}></label>`).join('') || '<p class="dim">Tạo buổi tập ở mục Tập trước đã.</p>'}</section>
   <section class="card" style="gap:0"><h2 style="margin-bottom:6px">Lịch hằng tuần</h2>${DAYS.map(d => { const r = D.routines.filter(r => r.weekdays.includes(d)); return `<button class="li" data-a="wk:${d}"><span style="width:84px"><b>${dl(d)}</b></span><span class="g ${r.length ? 'gold' : 'dim'}">${esc(r.map(x => x.name).join(', ') || 'Nghỉ')}</span><span class="m">${I('right')}</span></button>`; }).join('')}</section>`;
 }
+const pct = v => { const t = (Math.round(v * 10) / 10 || 0).toFixed(1); return (v >= .05 ? '+' : '') + t + '%'; };
+const pc = v => v === null ? '<span class="dim">–</span>' : `<b class="num ${v >= .05 ? 'gold' : 'dim'}">${pct(v)}</b>`;
+/** Gộp các set cùng mức tạ: "77.5 kg: 10, 9, 9". */
+const setLn = a => { const o = []; for (const s of a) { const w = s.weight || 0; o.at(-1)?.w === w ? o.at(-1).r.push(s.reps) : o.push({w, r: [s.reps]}); } return o.map(x => `<span>${x.w ? fmt(x.w) + ' kg: ' : ''}${x.r.join(', ')}</span>`).join('<br>'); };
 const chg = (a, b) => { const p = a > 0 ? (b - a) / a * 100 : 0; return `<b class="num ${p > 0 ? 'gold' : 'dim'}" style="font-size:18px">${p > 0 ? '+' : ''}${p.toFixed(1)}%</b>`; };
 function stats_() {
   const w = L.weeks(D, 8), mx = Math.max(3, ...w.map(x => x.n));
   return `<h1>Tiến bộ</h1><section class="card"><h2>Số buổi mỗi tuần</h2><div class="bars">${w.map(x => `<div>${x.n || ''}<i style="height:${x.n / mx * 70}%"></i><span class="dim">${dm(x.s)}</span></div>`).join('')}</div></section><h2>Từng bài tập</h2>
-  ${L.lib(D).map(e => { const p = L.points(D, e.id), f = MET[p.some(x => MET.oneRM[2](x) > 0) ? 'oneRM' : 'reps'][2]; return `<button class="card" style="text-align:left" data-a="stat:${e.id}"><span class="row"><span class="g"><b style="font-size:17px">${esc(e.name)}</b><br><span class="dim s">${p.length ? `${p.length} buổi, gần nhất ${dm(D8(p.at(-1).t))}` : 'Chưa có buổi nào'}</span></span>${p.length > 1 ? chg(f(p[0]), f(p.at(-1))) : ''}<span class="m">${I('right')}</span></span></button>`; }).join('')}`;
+  ${L.lib(D).map(e => { const p = L.points(D, e.id); return `<button class="card" style="text-align:left" data-a="stat:${e.id}"><span class="row"><span class="g"><b style="font-size:17px">${esc(e.name)}</b><br><span class="dim s">${p.length ? `${p.length} buổi, gần nhất ${dm(D8(p.at(-1).t))}` : 'Chưa có buổi nào'}</span></span>${p.length > 1 ? `<span style="font-size:18px">${pc(p.at(-1).gain)}</span>` : ''}<span class="m">${I('right')}</span></span></button>`; }).join('')}`;
 }
 const pts = () => { const a = L.points(D, U.page.id); return U.range ? a.filter(p => p.t >= nowS() - U.range * 86400) : a; };
 function stat_() {
@@ -351,17 +364,17 @@ function stat_() {
   const seg = (o, v, a) => `<div class="seg">${o.map(([k, t]) => `<button data-a="${a}:${k}" aria-pressed="${k == v}">${t}</button>`).join('')}</div>`;
   let mid = `<section class="card dim">${U.range ? 'Không có buổi nào trong khoảng này.' : 'Kết thúc một buổi có bài này để thấy điểm đầu tiên trên biểu đồ.'}</section>`;
   if (p.length) { const s = p.find(x => x.id === U.sel) || p.at(-1), v = M[2](s), d = D8(s.t);
-    mid = `<div class="row" style="align-items:flex-end"><div class="g"><p class="dim s">${full(d)}/${d.getFullYear()}</p><p class="big num">${fmt(Math.round(v * 10) / 10)} ${M[1]}</p></div>${s !== p[0] ? `<div style="text-align:right"><p class="dim s">So với buổi đầu</p>${chg(M[2](p[0]), v)}</div>` : ''}</div>
+    mid = `<div class="row" style="align-items:flex-end"><div class="g"><p class="dim s">${full(d)}/${d.getFullYear()}</p><p class="big num">${U.met === 'gain' ? pct(v) : `${fmt(Math.round(v * 10) / 10)} ${M[1]}`}</p></div>${U.met === 'gain' ? (s.step === null ? '' : `<div style="text-align:right"><p class="dim s">So với buổi trước</p><span style="font-size:18px">${pc(s.step)}</span></div>`) : s !== p[0] ? `<div style="text-align:right"><p class="dim s">So với buổi đầu</p>${chg(M[2](p[0]), v)}</div>` : ''}</div>
     <section class="card"><svg class="ch" id="ch" role="img" aria-label="Biểu đồ ${M[0]} theo ngày"></svg><p class="dim s">Chạm vào một điểm để xem buổi đó.${p.some(x => x.auto) ? ' Điểm xám là buổi tự điền theo buổi trước.' : ''}</p></section>`; }
   return `<div class="row">${ico('left', 'back', 'Quay lại')}<h2 class="g">${esc(e.name)}</h2></div>${seg(Object.entries(MET).map(([k, m]) => [k, m[0]]), U.met, 'met')}${mid}${seg([[30, '1 tháng'], [90, '3 tháng'], [365, '1 năm'], [0, 'Tất cả']], U.range, 'rng')}<p class="dim s">${M[3]}</p>
   ${b ? `<section class="card"><div class="row"><b class="g">Set tốt nhất</b><b class="gold" style="font-size:20px">${setTx([b])}</b></div></section>` : ''}${e.baseline.length ? `<p class="dim s">Mức ban đầu: ${setTx(e.baseline)}</p>` : ''}
-  ${p.length ? `<section class="card" style="gap:0"><h2>Các buổi đã tập</h2>${[...p].reverse().map(x => { const d = D8(x.t); return `<button class="li" data-a="log:${x.id}"><span class="dim" style="width:72px">${dm(d)}/${String(d.getFullYear()).slice(2)}</span><b class="g ${x.auto ? 'dim' : ''}">${setTx(x.sets)}</b></button>`; }).join('')}</section>` : ''}`;
+  ${p.length ? `<section class="card"><h2>Bảng tăng tiến</h2><table class="tb"><thead><tr><th>Ngày</th><th>Các set</th><th>So buổi trước</th><th>So buổi đầu</th></tr></thead><tbody>${[...p].reverse().map(x => { const d = D8(x.t); return `<tr data-a="log:${x.id}"><td><button class="num" aria-label="Mở buổi ${full(d)}">${dm(d)}<br><span class="dim">${d.getFullYear()}</span></button></td><td class="num ${x.auto ? 'dim' : ''}">${setLn(x.sets)}</td><td>${pc(x.step)}</td><td>${pc(x.gain)}</td></tr>`; }).join('')}</tbody></table><p class="dim s">Chạm vào một dòng để xem hoặc sửa buổi đó.${p.some(x => x.auto) ? ' Dòng xám là buổi tự điền.' : ''}</p></section>` : ''}`;
 }
 function draw() {
   const s = $('ch'); if (!s) return;
-  const p = pts(), f = MET[U.met][2], W = s.clientWidth, H = 250, v = p.map(f), lo0 = Math.min(...v), hi0 = Math.max(...v), g = Math.max((hi0 - lo0) * .2, hi0 * .03, 1), lo = Math.max(0, lo0 - g), hi = hi0 + g;
+  const p = pts(), f = MET[U.met][2], W = s.clientWidth, H = 250, v = p.map(f), lo0 = Math.min(...v), hi0 = Math.max(...v), g = Math.max((hi0 - lo0) * .2, hi0 * .03, 1), lo = U.met === 'gain' ? lo0 - g : Math.max(0, lo0 - g), hi = hi0 + g;
   const t0 = p[0].t, t1 = p.at(-1).t, l = 46, r = 14, x = t => t1 === t0 ? (l + W - r) / 2 : l + 8 + (t - t0) / (t1 - t0) * (W - r - l - 16), y = a => 12 + (hi - a) / (hi - lo) * (H - 44);
-  let o = ''; for (let i = 0; i < 4; i++) { const a = lo + (hi - lo) * i / 3; o += `<line x1="${l}" x2="${W - r}" y1="${y(a)}" y2="${y(a)}" stroke="#333"/><text x="${l - 6}" y="${y(a) + 4}" text-anchor="end">${hi - lo < 6 ? fmt(Math.round(a * 10) / 10) : Math.round(a)}</text>`; }
+  let o = ''; for (let i = 0; i < 4; i++) { const a = lo + (hi - lo) * i / 3; o += `<line x1="${l}" x2="${W - r}" y1="${y(a)}" y2="${y(a)}" stroke="#333"/><text x="${l - 6}" y="${y(a) + 4}" text-anchor="end">${U.met === 'gain' ? Math.round(a * (hi - lo < 6 ? 10 : 1)) / (hi - lo < 6 ? 10 : 1) + '%' : hi - lo < 6 ? fmt(Math.round(a * 10) / 10) : Math.round(a)}</text>`; }
   const c = t1 === t0 ? 1 : Math.min(4, p.length), seen = new Set();
   for (let i = 0; i < c; i++) { const t = c === 1 ? t0 : t0 + (t1 - t0) * i / (c - 1), q = dm(D8(t)); if (seen.has(q)) continue; seen.add(q); o += `<text x="${x(t)}" y="${H - 6}" text-anchor="${c === 1 ? 'middle' : i === 0 ? 'start' : i === c - 1 ? 'end' : 'middle'}">${q}</text>`; }
   o += `<polyline fill="none" stroke="#c42a4b" stroke-width="3" stroke-linejoin="round" points="${p.map((a, i) => x(a.t) + ',' + y(v[i])).join(' ')}"/>`;
@@ -558,7 +571,7 @@ const A = {
   delW(id) { const back = U.page?.from || null; undoable('Đã xoá buổi tập.', () => { D.workouts = D.workouts.filter(w => w.id !== id); U.page = back; }); },
   rt(id) { U.page = {t: 'rt', id}; render(); },
   newMenu() { sheet(head('Thêm') + '<button class="q" data-a="editR:">Tạo buổi tập</button><button class="q" data-a="start:">Bắt đầu buổi tự do</button>'); },
-  stat(id) { U.page = {t: 'stat', id, from: U.page}; U.sel = null; const p = L.points(D, id); if (p.length && !p.some(x => MET.weight[2](x) > 0)) U.met = 'reps'; else if (U.met === 'reps') U.met = 'weight'; render(); },
+  stat(id) { U.page = {t: 'stat', id, from: U.page}; U.sel = null; U.met = 'gain'; render(); },
   met(m) { U.met = m; render(); }, rng(n) { U.range = +n; U.sel = null; render(); },
   editR(id) { const r = D.routines.find(x => x.id === id); draft = r ? JSON.parse(JSON.stringify(r)) : {id: uid(), name: '', exerciseIDs: [], weekdays: []}; routineSheet(); },
   rd(d) { d = +d; draft.weekdays = draft.weekdays.includes(d) ? draft.weekdays.filter(x => x !== d) : [...draft.weekdays, d]; routineSheet(); },
